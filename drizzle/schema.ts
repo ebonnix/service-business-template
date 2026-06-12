@@ -28,6 +28,23 @@ export const reviews = mysqlTable("reviews", {
 export type Review = typeof reviews.$inferSelect;
 export type InsertReview = typeof reviews.$inferInsert;
 
+export const serviceCategories = mysqlTable("service_categories", {
+  id: int("id").autoincrement().primaryKey(),
+  pathId: varchar("pathId", { length: 120 }).notNull(),
+  slug: varchar("slug", { length: 160 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description").notNull(),
+  image: text("image").notNull(),
+  galleryImages: text("galleryImages"),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  isActive: int("isActive").default(1).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ServiceCategory = typeof serviceCategories.$inferSelect;
+export type InsertServiceCategory = typeof serviceCategories.$inferInsert;
+
 export const contactSubmissions = mysqlTable("contact_submissions", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
@@ -35,6 +52,7 @@ export const contactSubmissions = mysqlTable("contact_submissions", {
   phone: varchar("phone", { length: 30 }),
   message: text("message").notNull(),
   service: varchar("service", { length: 255 }),
+  photoUrls: text("photoUrls"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

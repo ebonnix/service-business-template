@@ -6,11 +6,11 @@ import type { TrpcContext } from "./_core/context";
 vi.mock("./db", () => ({
   getPublicReviews: vi.fn().mockResolvedValue([
     { id: 1, name: "John", rating: 5, text: "Great work!", service: "Decks", isPrePopulated: 1, createdAt: new Date() },
-    { id: 2, name: "Jane", rating: 5, text: "Excellent service", service: "Plowing", isPrePopulated: 1, createdAt: new Date() },
+    { id: 2, name: "Jane", rating: 5, text: "Excellent service", service: "Property Services", isPrePopulated: 1, createdAt: new Date() },
   ]),
   getAllReviews: vi.fn().mockResolvedValue([
     { id: 1, name: "John", rating: 5, text: "Great work!", service: "Decks", isPrePopulated: 1, createdAt: new Date() },
-    { id: 2, name: "Jane", rating: 5, text: "Excellent service", service: "Plowing", isPrePopulated: 1, createdAt: new Date() },
+    { id: 2, name: "Jane", rating: 5, text: "Excellent service", service: "Property Services", isPrePopulated: 1, createdAt: new Date() },
   ]),
   createReview: vi.fn().mockResolvedValue(undefined),
   deleteReview: vi.fn().mockResolvedValue(undefined),
@@ -83,7 +83,7 @@ describe("reviews router", () => {
   it("admin list works with correct password", async () => {
     const ctx = createPublicContext();
     const caller = appRouter.createCaller(ctx);
-    const adminPw = process.env.ADMIN_PASSWORD || "mdf2024admin";
+    const adminPw = process.env.ADMIN_PASSWORD || "change-me";
     const result = await caller.reviews.adminList({ password: adminPw });
     expect(result).toHaveLength(2);
   });
@@ -91,7 +91,7 @@ describe("reviews router", () => {
   it("admin can delete a review with correct password", async () => {
     const ctx = createPublicContext();
     const caller = appRouter.createCaller(ctx);
-    const adminPw = process.env.ADMIN_PASSWORD || "mdf2024admin";
+    const adminPw = process.env.ADMIN_PASSWORD || "change-me";
     const result = await caller.reviews.delete({ id: 1, password: adminPw });
     expect(result).toEqual({ success: true });
   });

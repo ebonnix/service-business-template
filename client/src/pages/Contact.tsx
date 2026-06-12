@@ -1,224 +1,219 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Phone, Mail, MapPin, Send, ArrowLeft, MessageSquare } from "lucide-react";
+import { ArrowLeft, Mail, MapPin, Paperclip, Phone, Send } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { IMAGES, CONTACT_INFO } from "@shared/services";
+import { PageShell } from "@/components/SiteLayout";
 import { trpc } from "@/lib/trpc";
-import { toast } from "sonner";
+import { SITE_CONFIG } from "@shared/siteConfig";
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function Contact() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
-  const [service, setService] = useState("");
+  const [service, setService] = useState(() => new URLSearchParams(window.location.search).get("service") || "");
+  const [photos, setPhotos] = useState<File[]>([]);
 
+  const { data: categories = SITE_CONFIG.serviceCategories } = trpc.services.list.useQuery(undefined, {
+    initialData: SITE_CONFIG.serviceCategories,
+  });
+
+  const serviceOptions = useMemo(() => categories.map((category) => category.name), [categories]);
+  const uploadPhoto = trpc.contact.uploadPhoto.useMutation();
   const submitContact = trpc.contact.submit.useMutation({
     onSuccess: () => {
-      toast.success("Message sent! We'll get back to you soon.");
+      toast.success("Bid request sent. We will get back to you soon.");
       setName("");
       setEmail("");
       setPhone("");
       setMessage("");
       setService("");
+      setPhotos([]);
     },
     onError: () => {
-      toast.error("Failed to send message. Please try again or call us directly.");
+      toast.error("Failed to send your bid request. Please try again or call us directly.");
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) {
       toast.error("Please fill in all required fields.");
       return;
     }
-    submitContact.mutate({
-      name: name.trim(),
-      email: email.trim(),
-      phone: phone.trim() || undefined,
-      message: message.trim(),
-      service: service.trim() || undefined,
-    });
+
+    try {
+      const photoUrls: string[] = [];
+      for (const file of photos) {
+        const base64Data = await fileToBase64(file);
+        const uploaded = await uploadPhoto.mutateAsync({
+          fileName: file.name,
+          mimeType: file.type || "application/octet-stream",
+          base64Data,
+        });
+        photoUrls.push(uploaded.url);
+      }
+
+      await submitContact.mutateAsync({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        message: message.trim(),
+        service: service.trim() || undefined,
+        photoUrls,
+      });
+    } catch (error) {
+      console.error(error);
+      toast.error("Unable to upload photos or send the bid request. Please try again or call directly.");
+    }
   };
 
-  return (
-    <div className="min-h-screen bg-gray-950">
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-sm border-b border-white/10">
-        <div className="container flex items-center justify-between h-16">
-          <Link href="/">
-            <img src={IMAGES.logo} alt="MDF Logo" className="h-10 w-auto" />
-          </Link>
-          <div className="hidden md:flex items-center gap-6 text-sm font-medium text-white/80">
-            <Link href="/plowing" className="hover:text-white transition-colors">Plowing & Excavation</Link>
-            <Link href="/construction" className="hover:text-white transition-colors">Construction</Link>
-            <Link href="/reviews" className="hover:text-white transition-colors">Reviews</Link>
-            <Link href="/contact" className="text-green-400">Contact</Link>
-          </div>
-          <a href={`tel:${CONTACT_INFO.phone}`} className="flex items-center gap-2 text-sm font-semibold text-green-400">
-            <Phone className="w-4 h-4" />
-            <span className="hidden sm:inline">{CONTACT_INFO.phone}</span>
-          </a>
-        </div>
-      </nav>
+  const isSubmitting = submitContact.isPending || uploadPhoto.isPending;
 
-      {/* Header */}
+  return (
+    <PageShell className="bg-gray-950">
       <section className="pt-24 pb-12">
         <div className="container">
-          <Link href="/" className="inline-flex items-center gap-2 text-green-400 text-sm mb-6 hover:text-green-300 transition-colors">
-            <ArrowLeft className="w-4 h-4" /> Back to Home
+          <Link href="/" className="mb-6 inline-flex items-center gap-2 text-sm text-green-400 transition-colors hover:text-green-300">
+            <ArrowLeft className="h-4 w-4" /> Back to Home
           </Link>
-          <h1 className="font-heading text-3xl md:text-5xl font-bold text-white mb-4">Contact Us</h1>
-          <p className="text-white/70 text-lg max-w-2xl">
-            Ready to start your project? Get in touch for a free estimate. We're here to help with all your plowing, excavation, and construction needs.
+          <h1 className="mb-4 font-heading text-3xl font-bold text-white md:text-5xl">Request a Bid</h1>
+          <p className="max-w-2xl text-lg text-white/70">
+            Tell {SITE_CONFIG.company.name} about the work you need. Add project photos when helpful so the team can respond with better context.
           </p>
         </div>
       </section>
 
-      {/* Contact Info + Form */}
       <section className="pb-16">
         <div className="container">
-          <div className="grid lg:grid-cols-5 gap-8">
-            {/* Contact Info */}
-            <div className="lg:col-span-2 space-y-6">
-              <div className="bg-gray-900 rounded-xl p-6 border border-white/5">
-                <h2 className="font-heading text-xl font-bold text-white mb-6">Get In Touch</h2>
+          <div className="grid gap-8 lg:grid-cols-5">
+            <aside className="space-y-6 lg:col-span-2">
+              <div className="rounded-xl border border-white/5 bg-gray-900 p-6">
+                <h2 className="mb-6 font-heading text-xl font-bold text-white">Get In Touch</h2>
                 <div className="space-y-5">
-                  <a href={`tel:${CONTACT_INFO.phone}`} className="flex items-start gap-4 group">
-                    <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center shrink-0">
-                      <Phone className="w-5 h-5 text-green-400" />
+                  <a href={`tel:${SITE_CONFIG.contact.phone}`} className="group flex items-start gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10">
+                      <Phone className="h-5 w-5 text-green-400" />
                     </div>
                     <div>
-                      <p className="text-white/50 text-sm">Phone</p>
-                      <p className="text-white font-semibold group-hover:text-green-400 transition-colors">{CONTACT_INFO.phone}</p>
+                      <p className="text-sm text-white/50">Phone</p>
+                      <p className="font-semibold text-white transition-colors group-hover:text-green-400">{SITE_CONFIG.contact.phone}</p>
                     </div>
                   </a>
-                  <a href={`mailto:${CONTACT_INFO.email}`} className="flex items-start gap-4 group">
-                    <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center shrink-0">
-                      <Mail className="w-5 h-5 text-green-400" />
+                  <a href={`mailto:${SITE_CONFIG.contact.email}`} className="group flex items-start gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10">
+                      <Mail className="h-5 w-5 text-green-400" />
                     </div>
                     <div>
-                      <p className="text-white/50 text-sm">Email</p>
-                      <p className="text-white font-semibold group-hover:text-green-400 transition-colors">{CONTACT_INFO.email}</p>
+                      <p className="text-sm text-white/50">Email</p>
+                      <p className="font-semibold text-white transition-colors group-hover:text-green-400">{SITE_CONFIG.contact.email}</p>
                     </div>
                   </a>
                   <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center shrink-0">
-                      <MapPin className="w-5 h-5 text-green-400" />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10">
+                      <MapPin className="h-5 w-5 text-green-400" />
                     </div>
                     <div>
-                      <p className="text-white/50 text-sm">Location</p>
-                      <p className="text-white font-semibold">{CONTACT_INFO.location}</p>
+                      <p className="text-sm text-white/50">Location</p>
+                      <p className="font-semibold text-white">{SITE_CONFIG.contact.location}</p>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Chatbot Teaser */}
-              <div className="bg-gradient-to-br from-green-900/20 to-gray-900 rounded-xl p-6 border border-green-500/20">
-                <div className="flex items-center gap-3 mb-3">
-                  <MessageSquare className="w-6 h-6 text-green-400" />
-                  <span className="px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 text-xs font-medium border border-green-500/20">Coming Soon</span>
+              <div className="rounded-xl border border-green-500/20 bg-gradient-to-br from-green-900/20 to-gray-900 p-6">
+                <div className="mb-3 flex items-center gap-3">
+                  <Paperclip className="h-6 w-6 text-green-400" />
+                  <span className="rounded-full border border-green-500/20 bg-green-500/10 px-2 py-0.5 text-xs font-medium text-green-400">Photo Upload</span>
                 </div>
-                <p className="text-white font-semibold mb-1">Share a photo and get a bid (40–60% range)</p>
-                <p className="text-white/50 text-sm">Our AI-powered estimator will be available soon. In the meantime, call or message us for a free quote.</p>
+                <p className="mb-1 font-semibold text-white">Attach photos to improve the request</p>
+                <p className="text-sm text-white/50">This template uploads images to the project storage service and stores the resulting URLs with each contact submission.</p>
               </div>
-            </div>
+            </aside>
 
-            {/* Contact Form */}
-            <div className="lg:col-span-3">
-              <div className="bg-gray-900 rounded-xl p-8 border border-white/10">
-                <h2 className="font-heading text-xl font-bold text-white mb-6">Send Us a Message</h2>
+            <main className="lg:col-span-3">
+              <div className="rounded-xl border border-white/10 bg-gray-900 p-8">
+                <h2 className="mb-6 font-heading text-xl font-bold text-white">Bid Request Details</h2>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="text-white/70 text-sm mb-1 block">Name *</label>
-                      <Input
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Your name"
-                        className="bg-gray-800 border-white/10 text-white placeholder:text-white/30"
-                        required
-                      />
+                      <label className="mb-1 block text-sm text-white/70">Name *</label>
+                      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="border-white/10 bg-gray-800 text-white placeholder:text-white/30" required />
                     </div>
                     <div>
-                      <label className="text-white/70 text-sm mb-1 block">Email *</label>
-                      <Input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="your@email.com"
-                        className="bg-gray-800 border-white/10 text-white placeholder:text-white/30"
-                        required
-                      />
+                      <label className="mb-1 block text-sm text-white/70">Email *</label>
+                      <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com" className="border-white/10 bg-gray-800 text-white placeholder:text-white/30" required />
                     </div>
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-4">
+
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="text-white/70 text-sm mb-1 block">Phone (optional)</label>
-                      <Input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="970-555-1234"
-                        className="bg-gray-800 border-white/10 text-white placeholder:text-white/30"
-                      />
+                      <label className="mb-1 block text-sm text-white/70">Phone</label>
+                      <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="555-555-1234" className="border-white/10 bg-gray-800 text-white placeholder:text-white/30" />
                     </div>
                     <div>
-                      <label className="text-white/70 text-sm mb-1 block">Service Interest (optional)</label>
-                      <Input
+                      <label className="mb-1 block text-sm text-white/70">Service Interest</label>
+                      <input
+                        list="service-options"
                         value={service}
                         onChange={(e) => setService(e.target.value)}
-                        placeholder="e.g., Deck, Plowing, Kitchen"
-                        className="bg-gray-800 border-white/10 text-white placeholder:text-white/30"
+                        placeholder="Select or type a service"
+                        className="flex h-10 w-full rounded-md border border-white/10 bg-gray-800 px-3 py-2 text-sm text-white placeholder:text-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
                       />
+                      <datalist id="service-options">
+                        {serviceOptions.map((option) => (
+                          <option key={option} value={option} />
+                        ))}
+                      </datalist>
                     </div>
                   </div>
+
                   <div>
-                    <label className="text-white/70 text-sm mb-1 block">Message *</label>
-                    <Textarea
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Tell us about your project or question..."
-                      rows={5}
-                      className="bg-gray-800 border-white/10 text-white placeholder:text-white/30"
-                      required
+                    <label className="mb-1 block text-sm text-white/70">Project Photos</label>
+                    <Input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 10))}
+                      className="border-white/10 bg-gray-800 text-white file:mr-4 file:rounded-md file:border-0 file:bg-green-600 file:px-3 file:py-1 file:text-sm file:font-semibold file:text-white"
                     />
+                    <p className="mt-1 text-xs text-white/40">Up to 10 photos. Use compressed images for best performance.</p>
+                    {photos.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2 text-xs text-white/60">
+                        {photos.map((file) => (
+                          <span key={`${file.name}-${file.size}`} className="rounded-full border border-white/10 px-3 py-1">{file.name}</span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <Button
-                    type="submit"
-                    disabled={submitContact.isPending}
-                    className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold"
-                  >
-                    <Send className="w-4 h-4 mr-2" />
-                    {submitContact.isPending ? "Sending..." : "Send Message"}
+
+                  <div>
+                    <label className="mb-1 block text-sm text-white/70">Message *</label>
+                    <Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tell us about the project, timeline, location, access details, and any important notes..." rows={6} className="border-white/10 bg-gray-800 text-white placeholder:text-white/30" required />
+                  </div>
+
+                  <Button type="submit" disabled={isSubmitting} className="w-full bg-green-600 font-semibold text-white hover:bg-green-700">
+                    <Send className="mr-2 h-4 w-4" />
+                    {isSubmitting ? "Sending..." : "Send Bid Request"}
                   </Button>
                 </form>
               </div>
-            </div>
+            </main>
           </div>
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="bg-black border-t border-white/10 py-8">
-        <div className="container flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <img src={IMAGES.logo} alt="MDF" className="h-8 w-auto" />
-            <span className="text-white/40 text-sm">&copy; {new Date().getFullYear()} MDF. All rights reserved.</span>
-          </div>
-          <div className="flex items-center gap-4 text-white/50 text-sm">
-            <a href={`tel:${CONTACT_INFO.phone}`} className="hover:text-white transition-colors flex items-center gap-1">
-              <Phone className="w-3 h-3" /> {CONTACT_INFO.phone}
-            </a>
-            <a href={`mailto:${CONTACT_INFO.email}`} className="hover:text-white transition-colors flex items-center gap-1">
-              <Mail className="w-3 h-3" /> {CONTACT_INFO.email}
-            </a>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </PageShell>
   );
 }

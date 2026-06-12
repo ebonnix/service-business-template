@@ -1,168 +1,201 @@
 import { Link } from "wouter";
-import { Phone, Mail, MapPin, Snowflake, Hammer, ChevronRight, MessageSquare } from "lucide-react";
-import { IMAGES, CONTACT_INFO } from "@shared/services";
+import { ChevronRight, Facebook, Hammer, Home as HomeIcon, Instagram, MessageSquare, Snowflake, Star, Truck, Wrench, TreePine } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageShell } from "@/components/SiteLayout";
+import { trpc } from "@/lib/trpc";
+import { SITE_CONFIG, type ServicePathIcon } from "@shared/siteConfig";
+
+const iconMap: Record<ServicePathIcon, typeof Truck> = {
+  snowflake: Snowflake,
+  hammer: Hammer,
+  truck: Truck,
+  wrench: Wrench,
+  home: HomeIcon,
+  tree: TreePine,
+};
 
 export default function Home() {
-  return (
-    <div className="min-h-screen bg-black">
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-sm border-b border-white/10">
-        <div className="container flex items-center justify-between h-16">
-          <Link href="/">
-            <img src={IMAGES.logo} alt="MDF Logo" className="h-10 w-auto" />
-          </Link>
-          <div className="hidden md:flex items-center gap-6 text-sm font-medium text-white/80">
-            <Link href="/plowing" className="hover:text-white transition-colors">Plowing & Excavation</Link>
-            <Link href="/construction" className="hover:text-white transition-colors">Construction</Link>
-            <Link href="/reviews" className="hover:text-white transition-colors">Reviews</Link>
-            <Link href="/contact" className="hover:text-white transition-colors">Contact</Link>
-          </div>
-          <a href={`tel:${CONTACT_INFO.phone}`} className="flex items-center gap-2 text-sm font-semibold text-green-400 hover:text-green-300 transition-colors">
-            <Phone className="w-4 h-4" />
-            <span className="hidden sm:inline">{CONTACT_INFO.phone}</span>
-          </a>
-        </div>
-      </nav>
+  const { data: categories = SITE_CONFIG.serviceCategories } = trpc.services.list.useQuery(undefined, {
+    initialData: SITE_CONFIG.serviceCategories,
+  });
+  const { data: reviews = SITE_CONFIG.reviews } = trpc.reviews.list.useQuery(undefined, {
+    initialData: SITE_CONFIG.reviews as any,
+  });
 
-      {/* Hero Section */}
-      <section className="relative pt-16 min-h-screen flex flex-col items-center justify-center">
-        {/* Background */}
+  return (
+    <PageShell className="bg-black">
+      <section className="relative flex min-h-screen flex-col items-center justify-center pt-16">
         <div className="absolute inset-0">
           <img
-            src={IMAGES.heroMountains}
-            alt="Estes Park Mountains"
-            className="w-full h-full object-cover opacity-30"
+            src={SITE_CONFIG.brand.heroImage}
+            alt={`${SITE_CONFIG.company.name} service area`}
+            className="h-full w-full object-cover opacity-30"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/45 to-black" />
         </div>
 
-        {/* Content */}
-        <div className="relative z-10 container text-center py-20">
-          <img
-            src={IMAGES.logo}
-            alt="MDF - Motivated Diligent Fixers"
-            className="h-24 md:h-32 lg:h-40 w-auto mx-auto mb-8"
-          />
-          <div className="flex items-center justify-center gap-3 md:gap-6 mb-4">
-            <span className="text-white font-heading text-lg md:text-2xl lg:text-3xl font-bold tracking-wider">MOTIVATED</span>
-            <span className="text-green-500 text-2xl md:text-3xl">&bull;</span>
-            <span className="text-green-400 font-heading text-lg md:text-2xl lg:text-3xl font-bold tracking-wider">DILIGENT</span>
-            <span className="text-green-500 text-2xl md:text-3xl">&bull;</span>
-            <span className="text-gray-300 font-heading text-lg md:text-2xl lg:text-3xl font-bold tracking-wider">FIXERS</span>
+        <div className="container relative z-10 py-20 text-center">
+          <div className="mx-auto mb-8 flex h-24 w-24 items-center justify-center rounded-2xl border border-green-500/30 bg-green-500/10 font-heading text-5xl font-bold text-white shadow-2xl shadow-green-950/40 md:h-32 md:w-32 md:text-6xl">
+            {SITE_CONFIG.brand.logoUrl ? (
+              <img src={SITE_CONFIG.brand.logoUrl} alt={`${SITE_CONFIG.company.name} logo`} className="h-full w-full object-contain" />
+            ) : (
+              SITE_CONFIG.company.name.slice(0, 1)
+            )}
           </div>
-          <p className="text-white/60 text-base md:text-lg max-w-2xl mx-auto mb-12">
-            Professional plowing, excavation, and construction services proudly serving Estes Park and the surrounding Colorado mountain communities.
+
+          <h1 className="font-heading text-4xl font-bold tracking-tight text-white md:text-6xl lg:text-7xl">
+            {SITE_CONFIG.company.name}
+          </h1>
+          <div className="mb-4 mt-6 flex flex-wrap items-center justify-center gap-3 md:gap-6">
+            {SITE_CONFIG.company.sloganWords.map((word, index) => (
+              <span key={word} className="flex items-center gap-3 md:gap-6">
+                <span className={index === 1 ? "font-heading text-lg font-bold tracking-wider text-green-400 md:text-2xl lg:text-3xl" : "font-heading text-lg font-bold tracking-wider text-white/85 md:text-2xl lg:text-3xl"}>
+                  {word}
+                </span>
+                {index < SITE_CONFIG.company.sloganWords.length - 1 && <span className="text-2xl text-green-500 md:text-3xl">&bull;</span>}
+              </span>
+            ))}
+          </div>
+          <p className="mx-auto mb-10 max-w-3xl text-base text-white/65 md:text-lg">
+            {SITE_CONFIG.company.description}
           </p>
 
-          {/* Two Split-Path Cards */}
-          <div className="grid md:grid-cols-2 gap-6 max-w-5xl mx-auto">
-            {/* Plowing Card */}
-            <Link href="/plowing">
-              <div className="group relative overflow-hidden rounded-xl border border-white/10 hover:border-green-500/50 transition-all duration-300 cursor-pointer">
-                <div className="aspect-[16/10] relative">
-                  <img
-                    src={IMAGES.heroPlow}
-                    alt="Snow Plow Truck"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Snowflake className="w-6 h-6 text-green-400" />
-                    <h3 className="font-heading text-xl md:text-2xl font-bold text-white">Plowing & Excavation</h3>
-                  </div>
-                  <p className="text-white/70 text-sm mb-3">Snow removal, excavation, grading, and land preparation</p>
-                  <span className="inline-flex items-center gap-1 text-green-400 text-sm font-semibold group-hover:gap-2 transition-all">
-                    View Services <ChevronRight className="w-4 h-4" />
-                  </span>
-                </div>
-              </div>
+          <div className="mb-12 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href={SITE_CONFIG.callsToAction.primaryHref}>
+              <Button size="lg" className="bg-green-600 px-8 font-semibold text-white hover:bg-green-700">
+                {SITE_CONFIG.callsToAction.primaryLabel}
+              </Button>
             </Link>
+            <a href="#services" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-6 py-3 text-sm font-semibold text-white/80 transition-colors hover:bg-white/5 hover:text-white">
+              {SITE_CONFIG.callsToAction.secondaryLabel} <ChevronRight className="h-4 w-4" />
+            </a>
+          </div>
 
-            {/* Construction Card */}
-            <Link href="/construction">
-              <div className="group relative overflow-hidden rounded-xl border border-white/10 hover:border-green-500/50 transition-all duration-300 cursor-pointer">
-                <div className="aspect-[16/10] relative">
-                  <img
-                    src={IMAGES.heroConstruction}
-                    alt="Construction - Hammer and Nail"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Hammer className="w-6 h-6 text-green-400" />
-                    <h3 className="font-heading text-xl md:text-2xl font-bold text-white">Construction</h3>
+          <div id="services" className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">
+            {SITE_CONFIG.servicePaths.map((path) => {
+              const Icon = iconMap[path.icon] || Wrench;
+              return (
+                <Link key={path.id} href={`/services/${path.slug}`}>
+                  <div className="group relative cursor-pointer overflow-hidden rounded-xl border border-white/10 transition-all duration-300 hover:border-green-500/50">
+                    <div className="relative aspect-[16/10]">
+                      <img src={path.heroImage} alt={path.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+                    </div>
+                    <div className="absolute bottom-0 left-0 right-0 p-6 text-left">
+                      <div className="mb-2 flex items-center gap-3">
+                        <Icon className="h-6 w-6 text-green-400" />
+                        <h2 className="font-heading text-xl font-bold text-white md:text-2xl">{path.title}</h2>
+                      </div>
+                      <p className="mb-3 text-sm text-white/70">{path.cardDescription}</p>
+                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-green-400 transition-all group-hover:gap-2">
+                        View Services <ChevronRight className="h-4 w-4" />
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-white/70 text-sm mb-3">Full-service construction, remodeling, and concrete work</p>
-                  <span className="inline-flex items-center gap-1 text-green-400 text-sm font-semibold group-hover:gap-2 transition-all">
-                    View Services <ChevronRight className="w-4 h-4" />
-                  </span>
-                </div>
-              </div>
-            </Link>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Chatbot Teaser */}
-      <section className="relative bg-gradient-to-r from-green-900/30 to-black border-t border-green-500/20">
-        <div className="container py-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center">
-              <MessageSquare className="w-6 h-6 text-green-400" />
-            </div>
-            <div>
-              <p className="text-white font-semibold text-lg">Share a photo and get a bid (40–60% range)</p>
-              <p className="text-white/50 text-sm">Coming Soon — AI-powered instant estimates</p>
-            </div>
-          </div>
-          <span className="px-4 py-2 rounded-full border border-green-500/30 text-green-400 text-sm font-medium">
-            Future Feature
-          </span>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-black border-t border-white/10 py-12">
+      <section className="border-y border-white/10 bg-gray-950 py-14">
         <div className="container">
-          <div className="grid md:grid-cols-3 gap-8">
-            <div>
-              <img src={IMAGES.logo} alt="MDF" className="h-12 w-auto mb-4" />
-              <p className="text-white/50 text-sm">Motivated. Diligent. Fixers.</p>
-              <p className="text-white/50 text-sm mt-1">Proudly serving Estes Park, Colorado</p>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-3">Services</h4>
-              <div className="space-y-2">
-                <Link href="/plowing" className="block text-white/60 hover:text-white text-sm transition-colors">Plowing & Excavation</Link>
-                <Link href="/construction" className="block text-white/60 hover:text-white text-sm transition-colors">Construction</Link>
-                <Link href="/reviews" className="block text-white/60 hover:text-white text-sm transition-colors">Reviews</Link>
-                <Link href="/contact" className="block text-white/60 hover:text-white text-sm transition-colors">Contact Us</Link>
+          <div className="grid gap-4 md:grid-cols-3">
+            {SITE_CONFIG.credibilityStats.map((stat) => (
+              <div key={stat.label} className="rounded-xl border border-white/5 bg-black/50 p-6 text-center">
+                <p className="font-heading text-3xl font-bold text-white">{stat.value}</p>
+                <p className="mt-1 font-semibold text-green-400">{stat.label}</p>
+                <p className="mt-2 text-sm text-white/55">{stat.description}</p>
               </div>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-3">Contact</h4>
-              <div className="space-y-3">
-                <a href={`tel:${CONTACT_INFO.phone}`} className="flex items-center gap-2 text-white/60 hover:text-white text-sm transition-colors">
-                  <Phone className="w-4 h-4" /> {CONTACT_INFO.phone}
-                </a>
-                <a href={`mailto:${CONTACT_INFO.email}`} className="flex items-center gap-2 text-white/60 hover:text-white text-sm transition-colors">
-                  <Mail className="w-4 h-4" /> {CONTACT_INFO.email}
-                </a>
-                <div className="flex items-center gap-2 text-white/60 text-sm">
-                  <MapPin className="w-4 h-4" /> {CONTACT_INFO.location}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="border-t border-white/10 mt-8 pt-8 text-center text-white/40 text-xs">
-            &copy; {new Date().getFullYear()} MDF — Plowing, Excavation & Construction. All rights reserved.
+            ))}
           </div>
         </div>
-      </footer>
-    </div>
+      </section>
+
+      <section className="bg-black py-16">
+        <div className="container">
+          <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-widest text-green-400">Admin-manageable categories</p>
+              <h2 className="mt-2 font-heading text-3xl font-bold text-white md:text-4xl">Service Category Preview</h2>
+              <p className="mt-3 max-w-2xl text-white/60">
+                Add, edit, remove, and reorder categories from the admin panel. Each category can include a primary image plus a multi-image gallery.
+              </p>
+            </div>
+            <Link href="/admin" className="text-sm font-semibold text-green-400 hover:text-green-300">
+              Admin Panel <ChevronRight className="inline h-4 w-4" />
+            </Link>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {categories.slice(0, 4).map((category) => (
+              <div key={category.id} className="overflow-hidden rounded-xl border border-white/10 bg-gray-950">
+                <img src={category.image} alt={category.name} className="h-40 w-full object-cover" />
+                <div className="p-5">
+                  <h3 className="font-heading text-lg font-bold text-white">{category.name}</h3>
+                  <p className="mt-2 line-clamp-3 text-sm text-white/60">{category.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-y border-green-500/20 bg-gradient-to-r from-green-950/40 to-black py-10">
+        <div className="container flex flex-col items-center justify-between gap-4 md:flex-row">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-500/20">
+              <MessageSquare className="h-6 w-6 text-green-400" />
+            </div>
+            <div>
+              <p className="text-lg font-semibold text-white">Bid requests with photo upload</p>
+              <p className="text-sm text-white/50">Customers can send project details and attach photos from the contact page.</p>
+            </div>
+          </div>
+          <Link href="/contact">
+            <Button className="bg-green-600 font-semibold text-white hover:bg-green-700">Start a Bid Request</Button>
+          </Link>
+        </div>
+      </section>
+
+      <section className="bg-gray-950 py-16">
+        <div className="container">
+          <div className="mb-8 text-center">
+            <p className="text-sm font-semibold uppercase tracking-widest text-green-400">Google-style reputation section</p>
+            <h2 className="mt-2 font-heading text-3xl font-bold text-white md:text-4xl">5-Star Customer Reviews</h2>
+          </div>
+          <div className="grid gap-6 md:grid-cols-2">
+            {reviews.slice(0, 2).map((review: any, index: number) => (
+              <div key={`${review.name}-${index}`} className="rounded-xl border border-white/10 bg-black p-6">
+                <div className="mb-3 flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star key={star} className={`h-4 w-4 ${star <= review.rating ? "fill-yellow-400 text-yellow-400" : "text-gray-600"}`} />
+                  ))}
+                </div>
+                <p className="text-white/70">“{review.text}”</p>
+                <p className="mt-4 font-semibold text-white">{review.name}</p>
+                {review.service && <p className="text-sm text-green-400">{review.service}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {SITE_CONFIG.social.showComingSoon && (
+        <section id="social-coming-soon" className="bg-black py-16">
+          <div className="container text-center">
+            <p className="text-sm font-semibold uppercase tracking-widest text-green-400">Social media</p>
+            <h2 className="mt-2 font-heading text-3xl font-bold text-white md:text-4xl">Instagram + Facebook Coming Soon</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-white/60">
+              Connect active profiles in the config file, or keep this polished coming-soon section until the business is ready to post project photos and updates.
+            </p>
+            <div className="mt-6 flex justify-center gap-4 text-white/50">
+              <Instagram className="h-8 w-8" />
+              <Facebook className="h-8 w-8" />
+            </div>
+          </div>
+        </section>
+      )}
+    </PageShell>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "name": "mdfestes",
+  "name": "service-business-template",
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
@@ -111,5 +111,6 @@
     "overrides": {
       "tailwindcss>nanoid": "3.3.7"
     }
-  }
+  },
+  "description": "Reusable single-page service business website template with configurable services, reviews, admin management, and bid requests."
 }

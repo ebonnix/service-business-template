@@ -1,9 +1,60 @@
-import { eq, desc } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, reviews, contactSubmissions, InsertReview, InsertContactSubmission } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import {
+  contactSubmissions,
+  InsertContactSubmission,
+  InsertReview,
+  InsertServiceCategory,
+  InsertUser,
+  reviews,
+  serviceCategories,
+  users,
+} from "../drizzle/schema";
+import { SITE_CONFIG, type ServiceCategoryConfig } from "../shared/siteConfig";
+import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
+
+export type PublicServiceCategory = {
+  id: number | string;
+  pathId: string;
+  slug: string;
+  name: string;
+  description: string;
+  image: string;
+  galleryImages: string[];
+  sortOrder: number;
+  isActive: boolean;
+};
+
+function configCategoryToPublic(category: ServiceCategoryConfig): PublicServiceCategory {
+  return {
+    ...category,
+    galleryImages: category.galleryImages || [],
+    isActive: category.isActive !== false,
+  };
+}
+
+function rowToPublicCategory(row: typeof serviceCategories.$inferSelect): PublicServiceCategory {
+  let galleryImages: string[] = [];
+  try {
+    galleryImages = row.galleryImages ? JSON.parse(row.galleryImages) : [];
+  } catch {
+    galleryImages = row.galleryImages ? row.galleryImages.split("\n").map((value) => value.trim()).filter(Boolean) : [];
+  }
+
+  return {
+    id: row.id,
+    pathId: row.pathId,
+    slug: row.slug,
+    name: row.name,
+    description: row.description,
+    image: row.image,
+    galleryImages,
+    sortOrder: row.sortOrder,
+    isActive: row.isActive === 1,
+  };
+}
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
@@ -55,8 +106,8 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.role = user.role;
       updateSet.role = user.role;
     } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
+      values.role = "admin";
+      updateSet.role = "admin";
     }
 
     if (!values.lastSignedIn) {
@@ -92,13 +143,17 @@ export async function getUserByOpenId(openId: string) {
 
 export async function getPublicReviews() {
   const db = await getDb();
-  if (!db) return [];
-  return db.select().from(reviews).orderBy(desc(reviews.createdAt));
+  if (!db) return SITE_CONFIG.reviews.map((review, id) => ({ ...review, id, createdAt: new Date(), isPrePopulated: 1 }));
+  const rows = await db.select().from(reviews).orderBy(desc(reviews.createdAt));
+  if (rows.length === 0) {
+    return SITE_CONFIG.reviews.map((review, id) => ({ ...review, id, createdAt: new Date(), isPrePopulated: 1 }));
+  }
+  return rows;
 }
 
 export async function getAllReviews() {
   const db = await getDb();
-  if (!db) return [];
+  if (!db) return SITE_CONFIG.reviews.map((review, id) => ({ ...review, id, createdAt: new Date(), isPrePopulated: 1 }));
   return db.select().from(reviews).orderBy(desc(reviews.createdAt));
 }
 
@@ -112,6 +167,83 @@ export async function deleteReview(id: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.delete(reviews).where(eq(reviews.id, id));
+}
+
+// --- Service Categories ---
+
+async function ensureSeedServiceCategories() {
+  const db = await getDb();
+  if (!db) return;
+  const existing = await db.select().from(serviceCategories).limit(1);
+  if (existing.length > 0) return;
+
+  const seedRows: InsertServiceCategory[] = SITE_CONFIG.serviceCategories.map((category) => ({
+    pathId: category.pathId,
+    slug: category.slug,
+    name: category.name,
+    description: category.description,
+    image: category.image,
+    galleryImages: JSON.stringify(category.galleryImages || []),
+    sortOrder: category.sortOrder,
+    isActive: category.isActive ? 1 : 0,
+  }));
+
+  if (seedRows.length > 0) {
+    await db.insert(serviceCategories).values(seedRows);
+  }
+}
+
+export async function getServiceCategories(): Promise<PublicServiceCategory[]> {
+  const db = await getDb();
+  if (!db) return SITE_CONFIG.serviceCategories.map(configCategoryToPublic);
+  await ensureSeedServiceCategories();
+  const rows = await db.select().from(serviceCategories).where(eq(serviceCategories.isActive, 1)).orderBy(asc(serviceCategories.sortOrder));
+  return rows.map(rowToPublicCategory);
+}
+
+export async function getAllServiceCategories(): Promise<PublicServiceCategory[]> {
+  const db = await getDb();
+  if (!db) return SITE_CONFIG.serviceCategories.map(configCategoryToPublic);
+  await ensureSeedServiceCategories();
+  const rows = await db.select().from(serviceCategories).orderBy(asc(serviceCategories.sortOrder));
+  return rows.map(rowToPublicCategory);
+}
+
+export async function createServiceCategory(data: Omit<PublicServiceCategory, "id">) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(serviceCategories).values({
+    pathId: data.pathId,
+    slug: data.slug,
+    name: data.name,
+    description: data.description,
+    image: data.image,
+    galleryImages: JSON.stringify(data.galleryImages || []),
+    sortOrder: data.sortOrder || 0,
+    isActive: data.isActive ? 1 : 0,
+  });
+}
+
+export async function updateServiceCategory(id: number, data: Partial<Omit<PublicServiceCategory, "id">>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const updateSet: Partial<InsertServiceCategory> = {};
+  if (data.pathId !== undefined) updateSet.pathId = data.pathId;
+  if (data.slug !== undefined) updateSet.slug = data.slug;
+  if (data.name !== undefined) updateSet.name = data.name;
+  if (data.description !== undefined) updateSet.description = data.description;
+  if (data.image !== undefined) updateSet.image = data.image;
+  if (data.galleryImages !== undefined) updateSet.galleryImages = JSON.stringify(data.galleryImages);
+  if (data.sortOrder !== undefined) updateSet.sortOrder = data.sortOrder;
+  if (data.isActive !== undefined) updateSet.isActive = data.isActive ? 1 : 0;
+
+  await db.update(serviceCategories).set(updateSet).where(eq(serviceCategories.id, id));
+}
+
+export async function deleteServiceCategory(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(serviceCategories).where(eq(serviceCategories.id, id));
 }
 
 // --- Contact Submissions ---
